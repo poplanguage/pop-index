@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pop Releases</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b0d0b; --panel:#111511; --line:#425142; --text:#d5ddd5; --muted:#8e9b8e; --bright:#efffef; --good:#72d572; --warn:#d8c76a; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; }
+    a { color:var(--bright); text-decoration:none; border-bottom:1px dotted var(--muted); }
+    a:hover, a:focus { color:var(--good); border-color:var(--good); }
+    button, input { font:inherit; color:inherit; background:#090b09; border:1px solid var(--line); border-radius:0; }
+    button { padding:.48rem .8rem; cursor:pointer; }
+    button[aria-pressed="true"] { color:#081008; background:var(--good); border-color:var(--good); }
+    input { width:min(28rem,100%); padding:.5rem .65rem; outline:none; }
+    input:focus { border-color:var(--good); }
+    .shell { width:min(1180px,calc(100% - 2rem)); margin:1.5rem auto 4rem; }
+    header { display:flex; align-items:end; justify-content:space-between; gap:1rem; padding-bottom:1rem; border-bottom:1px solid var(--line); }
+    h1 { margin:0; color:var(--bright); font-size:1.35rem; font-weight:600; letter-spacing:.04em; }
+    h2 { margin:0 0 .8rem; color:var(--bright); font-size:1rem; }
+    .muted { color:var(--muted); }
+    .toolbar { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; margin:1rem 0; }
+    .panel { background:var(--panel); border:1px solid var(--line); padding:1rem; margin:1rem 0; }
+    .latest { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; }
+    .label { display:block; color:var(--muted); font-size:.78rem; text-transform:uppercase; }
+    .value { display:block; color:var(--bright); margin-top:.2rem; overflow-wrap:anywhere; }
+    .status { color:var(--good); }
+    .status.partial { color:var(--warn); }
+    .table-wrap { overflow-x:auto; border:1px solid var(--line); }
+    table { width:100%; border-collapse:collapse; min-width:850px; }
+    th, td { padding:.65rem .75rem; text-align:left; border-bottom:1px solid #293129; vertical-align:top; }
+    th { color:var(--muted); background:#0d100d; font-weight:400; text-transform:uppercase; font-size:.78rem; }
+    tbody tr:hover { background:#151a15; }
+    code { color:var(--bright); }
+    .asset { display:block; margin:.15rem 0; white-space:nowrap; }
+    .sha { color:var(--muted); font-size:.76rem; }
+    .empty { padding:2rem; text-align:center; color:var(--muted); }
+    footer { margin-top:1rem; color:var(--muted); font-size:.8rem; }
+    @media (max-width:720px) { .latest { grid-template-columns:1fr 1fr; } header { align-items:start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div><h1>Pop Release Audit</h1><span class="muted">official mirrored artifacts</span></div>
+      <a href="/">service index</a>
+    </header>
+
+    <div class="toolbar" aria-label="Release controls">
+      <button id="pop" type="button" aria-pressed="true">pop</button>
+      <button id="popup" type="button" aria-pressed="false">popup</button>
+      <input id="search" type="search" placeholder="filter version, tag, artifact…" aria-label="Filter releases">
+      <span id="state" class="muted">loading…</span>
+    </div>
+
+    <section class="panel" aria-labelledby="latest-title">
+      <h2 id="latest-title">Latest stable</h2>
+      <div id="latest" class="latest"><span class="muted">loading…</span></div>
+    </section>
+
+    <section aria-labelledby="all-title">
+      <h2 id="all-title">All releases</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Version</th><th>Published</th><th>Channel</th><th>Mirror</th><th>Artifacts</th><th>Metadata</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="6" class="empty">loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>Checksums shown here are the SHA-256 values calculated by this mirror.</footer>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const ui = { pop:document.querySelector('#pop'), popup:document.querySelector('#popup'), search:document.querySelector('#search'), state:document.querySelector('#state'), latest:document.querySelector('#latest'), rows:document.querySelector('#rows') };
+      let product = new URLSearchParams(location.search).get('product') === 'popup' ? 'popup' : 'pop';
+      let releases = [];
+
+      const node = (tag, text, className) => { const element=document.createElement(tag); if (text !== undefined) element.textContent=text; if (className) element.className=className; return element; };
+      const humanSize = bytes => { if (!Number.isFinite(bytes)) return '—'; const units=['B','KiB','MiB','GiB']; let value=bytes,index=0; while(value>=1024&&index<units.length-1){value/=1024;index++;} return `${value.toFixed(index?1:0)} ${units[index]}`; };
+      const versionOf = release => release.version || release.tag;
+      const channelOf = release => release.prerelease ? (/nightly/i.test(release.tag)?'nightly':'preview') : 'stable';
+      const productQuery = () => product === 'popup' ? '?product=popup' : '';
+
+      function link(label, href) { const element=node('a',label); element.href=href; return element; }
+      function metric(label, value, className) { const box=node('div'); box.append(node('span',label,'label'),node('span',value,`value ${className||''}`)); return box; }
+      function mirrorStatus(release) { const total=release.assets.length; const ready=release.assets.filter(asset=>asset.mirrored&&asset.sha256).length; const upstream=release.upstream?.status||'unknown'; return { total, ready, upstream, text:`${ready}/${total} ready${upstream==='available'?'':` · upstream ${upstream}`}` }; }
+
+      function renderLatest(release) {
+        ui.latest.replaceChildren();
+        if (!release) { ui.latest.append(node('span','No stable release indexed.','muted')); return; }
+        const status=mirrorStatus(release); const version=versionOf(release);
+        const versionBox=node('div'); versionBox.append(node('span','Version','label'),link(version,`/v1/releases/${encodeURIComponent(version)}${productQuery()}`));
+        ui.latest.append(versionBox,metric('Published',release.published_at?new Date(release.published_at).toLocaleString():'unknown'),metric('Mirror',status.text,status.ready===status.total&&status.upstream==='available'?'status':'status partial'));
+        const manifestBox=node('div'); manifestBox.append(node('span','Manifest','label'),link('open json',`/v1/releases/${encodeURIComponent(version)}/manifest${productQuery()}`)); ui.latest.append(manifestBox);
+      }
+
+      function renderRows() {
+        const query=ui.search.value.trim().toLowerCase();
+        const visible=releases.filter(release => !query || [release.tag,release.version,release.name,...release.assets.map(asset=>asset.name)].filter(Boolean).some(value=>value.toLowerCase().includes(query)));
+        ui.rows.replaceChildren();
+        if (!visible.length) { const row=node('tr'); const cell=node('td','No matching releases.','empty'); cell.colSpan=6; row.append(cell); ui.rows.append(row); return; }
+        visible.forEach(release => {
+          const row=node('tr'); const version=versionOf(release); const status=mirrorStatus(release);
+          const versionCell=node('td'); versionCell.append(link(version,`/v1/releases/${encodeURIComponent(version)}${productQuery()}`)); if(release.name&&release.name!==release.tag) versionCell.append(node('div',release.name,'muted'));
+          const published=node('td',release.published_at?new Date(release.published_at).toLocaleDateString():'—');
+          const channel=node('td',channelOf(release));
+          const mirror=node('td',status.text,status.ready===status.total&&status.upstream==='available'?'status':'status partial');
+          const artifacts=node('td');
+          if (!release.assets.length) artifacts.append(node('span','none','muted'));
+          release.assets.forEach(asset => { const line=node('span',undefined,'asset'); if(asset.mirrored) line.append(link(asset.name,asset.download_url)); else line.append(node('span',asset.name,'muted')); line.append(node('span',` · ${humanSize(asset.size)} · ${asset.sha256?asset.sha256.slice(0,12)+'…':'pending'}${asset.upstream_available?'':' · retired upstream'}`,'sha')); artifacts.append(line); });
+          const metadata=node('td'); metadata.append(link('manifest',`/v1/releases/${encodeURIComponent(version)}/manifest${productQuery()}`));
+          row.append(versionCell,published,channel,mirror,artifacts,metadata); ui.rows.append(row);
+        });
+      }
+
+      async function load() {
+        ui.state.textContent='loading…'; ui.rows.replaceChildren(); const row=node('tr'); const cell=node('td','loading…','empty'); cell.colSpan=6; row.append(cell); ui.rows.append(row);
+        try {
+          const [listResponse,latestResponse]=await Promise.all([fetch(`/v1/releases?product=${product}&prerelease=true&limit=100`),fetch(`/v1/releases/latest?product=${product}`)]);
+          if(!listResponse.ok) throw new Error(`release list: HTTP ${listResponse.status}`);
+          releases=(await listResponse.json()).items;
+          renderLatest(latestResponse.ok?await latestResponse.json():null); renderRows(); ui.state.textContent=`${releases.length} releases`;
+        } catch(error) { releases=[]; renderLatest(null); renderRows(); ui.state.textContent=error.message; }
+      }
+
+      function select(next) { product=next; ui.pop.setAttribute('aria-pressed',String(product==='pop')); ui.popup.setAttribute('aria-pressed',String(product==='popup')); const url=new URL(location); product==='popup'?url.searchParams.set('product','popup'):url.searchParams.delete('product'); history.replaceState(null,'',url); load(); }
+      ui.pop.addEventListener('click',()=>select('pop')); ui.popup.addEventListener('click',()=>select('popup')); ui.search.addEventListener('input',renderRows);
+      select(product);
+    })();
+  </script>
+</body>
+</html>

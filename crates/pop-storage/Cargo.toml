@@ -1,0 +1,19 @@
+[package]
+name = "pop-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+chrono.workspace = true
+hex.workspace = true
+pop-domain = { path = "../pop-domain" }
+pop-security = { path = "../pop-security" }
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
