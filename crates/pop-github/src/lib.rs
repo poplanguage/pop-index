@@ -240,7 +240,7 @@ impl GitHubClient {
             .await?;
         storage
             .upsert_repository(&Repository {
-                slug: repo.full_name.clone(),
+                slug: repository.to_string(),
                 description: repo.description,
                 html_url: repo.html_url,
             })
