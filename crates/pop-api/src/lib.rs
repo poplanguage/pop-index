@@ -885,10 +885,10 @@ fn distribution_artifact(
             safe_header_filename(version),
             asset.id,
             safe_header_filename(&asset.name),
-            if product == "popup" {
-                "?product=popup"
+            if product == "pop" {
+                String::new()
             } else {
-                ""
+                format!("?product={product}")
             }
         ),
         supports_byte_ranges: true,
@@ -929,24 +929,36 @@ fn repository_for_product(product: &str, allow_all: bool) -> Result<Option<&'sta
     match product.to_ascii_lowercase().as_str() {
         "pop" => Ok(Some("poplanguage/pop")),
         "popup" => Ok(Some("poplanguage/popup")),
+        "jaci" => Ok(Some("jaci-lang/jaci")),
+        "jaciup" => Ok(Some("jaci-lang/jaciup")),
+        "klur" => Ok(Some("jaci-lang/klur")),
+        "luau" => Ok(Some("jaci-lang/luau")),
         "all" if allow_all => Ok(None),
         _ => Err(PopError::Invalid(format!(
-            "unknown release product `{product}`; expected pop{}",
+            "unknown release product `{product}`; expected pop, popup, jaci, jaciup, klur, luau{}",
             if allow_all {
-                ", popup, or all"
+                ", or all"
             } else {
-                " or popup"
+                ""
             }
         ))),
     }
 }
 
 fn validate_official_repository(repository: &str) -> Result<()> {
-    if matches!(repository, "poplanguage/pop" | "poplanguage/popup") {
+    if matches!(
+        repository.to_ascii_lowercase().as_str(),
+        "poplanguage/pop"
+            | "poplanguage/popup"
+            | "jaci-lang/jaci"
+            | "jaci-lang/jaciup"
+            | "jaci-lang/klur"
+            | "jaci-lang/luau"
+    ) {
         Ok(())
     } else {
         Err(PopError::Invalid(
-            "release API only serves poplanguage/pop and poplanguage/popup".into(),
+            "release API only serves poplanguage/pop, poplanguage/popup, jaci-lang/jaci, jaci-lang/jaciup, jaci-lang/klur, and jaci-lang/luau".into(),
         ))
     }
 }
@@ -1631,6 +1643,7 @@ mod tests {
         let html = std::str::from_utf8(&body).unwrap();
         assert!(html.contains("Pop Release Audit"));
         assert!(html.contains("/v1/releases/latest"));
+        assert!(html.contains("<script data-cfasync=\"false\">"));
         assert!(!html.contains("<script src="));
         assert!(!html.contains("<link rel=\"stylesheet\""));
     }

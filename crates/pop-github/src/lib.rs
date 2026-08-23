@@ -19,7 +19,7 @@ const MAX_CATALOG_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CATALOG_FILE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_CATALOG_FILES: usize = 20_000;
 const MAX_CATALOG_UNCOMPRESSED_BYTES: u64 = 256 * 1024 * 1024;
-pub const OFFICIAL_RELEASE_REPOSITORIES: [&str; 2] = ["poplanguage/pop", "poplanguage/popup"];
+pub const OFFICIAL_RELEASE_REPOSITORIES: [&str; 6] = ["poplanguage/pop", "poplanguage/popup", "jaci-lang/jaci", "jaci-lang/jaciup", "jaci-lang/klur", "jaci-lang/luau"];
 
 #[derive(Clone)]
 pub struct ForgeClient {
@@ -1436,26 +1436,41 @@ fn inspect_archive(bytes: &[u8]) -> Result<CatalogSnapshot> {
         entry
             .read_to_end(&mut content)
             .map_err(|error| PopError::Invalid(format!("cannot read `{relative}`: {error}")))?;
-        if relevant.insert(relative.clone(), content).is_some() {
+        if relative != "bubble.toml" && relative != "Packagefile" && !relative.ends_with(".pop") && !relative.ends_with(".luau") {
+            continue;
+        }
+        if relevant.insert(relative.to_string(), content.to_vec()).is_some() {
             return Err(PopError::Invalid(format!(
                 "repository contains duplicate path `{relative}`"
             )));
         }
     }
-    let bubble = relevant
-        .get("bubble.toml")
-        .ok_or_else(|| PopError::Invalid("repository root has no bubble.toml".into()))?;
-    let bubble_toml = String::from_utf8(bubble.clone())
-        .map_err(|_| PopError::Invalid("bubble.toml is not UTF-8".into()))?;
-    toml::from_str::<toml::Value>(&bubble_toml)
-        .map_err(|error| PopError::Invalid(format!("invalid bubble.toml: {error}")))?;
+    let is_pop = relevant.contains_key("bubble.toml");
+    let is_klur = relevant.contains_key("Packagefile");
+    let (manifest_file, source_ext) = if is_pop {
+        ("bubble.toml", ".pop")
+    } else if is_klur {
+        ("Packagefile", ".luau")
+    } else {
+        return Err(PopError::Invalid("repository root has no bubble.toml or Packagefile".into()));
+    };
+
+    let manifest_bytes = relevant.get(manifest_file).unwrap();
+    let bubble_toml = String::from_utf8(manifest_bytes.clone())
+        .map_err(|_| PopError::Invalid(format!("{manifest_file} is not UTF-8")))?;
+    
+    if is_pop {
+        toml::from_str::<toml::Value>(&bubble_toml)
+            .map_err(|error| PopError::Invalid(format!("invalid bubble.toml: {error}")))?;
+    }
+
     let pop_files: Vec<String> = relevant
         .keys()
-        .filter(|path| path.ends_with(".pop"))
+        .filter(|path| path.ends_with(source_ext))
         .cloned()
         .collect();
     if pop_files.is_empty() {
-        return Err(PopError::Invalid("repository has no .pop files".into()));
+        return Err(PopError::Invalid(format!("repository has no {source_ext} files")));
     }
     let mut manifest = Vec::new();
     let mut files = Vec::with_capacity(relevant.len());

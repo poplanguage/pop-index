@@ -486,10 +486,13 @@ impl Storage {
         let tag: String = row.get("tag");
         let version: Option<String> = row.get("version");
         let route_version = version.as_deref().unwrap_or(&tag);
-        let product_query = if repository == "poplanguage/popup" {
-            "?product=popup"
-        } else {
-            ""
+        let product_query = match repository.as_str() {
+            "poplanguage/popup" => "?product=popup",
+            "jaci-lang/jaci" => "?product=jaci",
+            "jaci-lang/jaciup" => "?product=jaciup",
+            "jaci-lang/klur" => "?product=klur",
+            "jaci-lang/luau" => "?product=luau",
+            _ => "",
         };
         let assets = asset_rows
             .into_iter()

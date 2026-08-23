@@ -50,6 +50,10 @@
     <div class="toolbar" aria-label="Release controls">
       <button id="pop" type="button" aria-pressed="true">pop</button>
       <button id="popup" type="button" aria-pressed="false">popup</button>
+      <button id="jaci" type="button" aria-pressed="false">jaci</button>
+      <button id="jaciup" type="button" aria-pressed="false">jaciup</button>
+      <button id="klur" type="button" aria-pressed="false">klur</button>
+      <button id="luau" type="button" aria-pressed="false">luau</button>
       <input id="search" type="search" placeholder="filter version, tag, artifact…" aria-label="Filter releases">
       <span id="state" class="muted">loading…</span>
     </div>
@@ -71,18 +75,21 @@
     <footer>Checksums shown here are the SHA-256 values calculated by this mirror.</footer>
   </main>
 
-  <script>
+  <script data-cfasync="false">
     (() => {
       'use strict';
-      const ui = { pop:document.querySelector('#pop'), popup:document.querySelector('#popup'), search:document.querySelector('#search'), state:document.querySelector('#state'), latest:document.querySelector('#latest'), rows:document.querySelector('#rows') };
-      let product = new URLSearchParams(location.search).get('product') === 'popup' ? 'popup' : 'pop';
+      const validProducts = ['pop', 'popup', 'jaci', 'jaciup', 'klur', 'luau'];
+      const ui = { search:document.querySelector('#search'), state:document.querySelector('#state'), latest:document.querySelector('#latest'), rows:document.querySelector('#rows') };
+      validProducts.forEach(p => ui[p] = document.querySelector(`#${p}`));
+      let param = new URLSearchParams(location.search).get('product');
+      let product = validProducts.includes(param) ? param : 'pop';
       let releases = [];
 
       const node = (tag, text, className) => { const element=document.createElement(tag); if (text !== undefined) element.textContent=text; if (className) element.className=className; return element; };
       const humanSize = bytes => { if (!Number.isFinite(bytes)) return '—'; const units=['B','KiB','MiB','GiB']; let value=bytes,index=0; while(value>=1024&&index<units.length-1){value/=1024;index++;} return `${value.toFixed(index?1:0)} ${units[index]}`; };
       const versionOf = release => release.version || release.tag;
       const channelOf = release => release.prerelease ? (/nightly/i.test(release.tag)?'nightly':'preview') : 'stable';
-      const productQuery = () => product === 'popup' ? '?product=popup' : '';
+      const productQuery = () => product === 'pop' ? '' : `?product=${product}`;
 
       function link(label, href) { const element=node('a',label); element.href=href; return element; }
       function metric(label, value, className) { const box=node('div'); box.append(node('span',label,'label'),node('span',value,`value ${className||''}`)); return box; }
@@ -126,8 +133,8 @@
         } catch(error) { releases=[]; renderLatest(null); renderRows(); ui.state.textContent=error.message; }
       }
 
-      function select(next) { product=next; ui.pop.setAttribute('aria-pressed',String(product==='pop')); ui.popup.setAttribute('aria-pressed',String(product==='popup')); const url=new URL(location); product==='popup'?url.searchParams.set('product','popup'):url.searchParams.delete('product'); history.replaceState(null,'',url); load(); }
-      ui.pop.addEventListener('click',()=>select('pop')); ui.popup.addEventListener('click',()=>select('popup')); ui.search.addEventListener('input',renderRows);
+      function select(next) { product=next; validProducts.forEach(p => ui[p].setAttribute('aria-pressed',String(product===p))); const url=new URL(location); product==='pop'?url.searchParams.delete('product'):url.searchParams.set('product',product); history.replaceState(null,'',url); load(); }
+      validProducts.forEach(p => ui[p].addEventListener('click',()=>select(p))); ui.search.addEventListener('input',renderRows);
       select(product);
     })();
   </script>

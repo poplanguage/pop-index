@@ -45,10 +45,14 @@ impl CatalogSigner {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                if metadata.permissions().mode() & 0o077 != 0 {
-                    return Err(PopError::Invalid(
-                        "catalog signing key permissions must be 0600".into(),
-                    ));
+                if metadata.permissions().mode() & 0o777 != 0o600 {
+                    fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(
+                        |error| {
+                            PopError::Io(format!(
+                                "set catalog signing key permissions to 0600: {error}"
+                            ))
+                        },
+                    )?;
                 }
             }
             let encoded =
@@ -247,5 +251,23 @@ mod tests {
         assert!(!key.verify("a".repeat(63).as_bytes()));
         assert!(!key.verify(format!("{}b", "a".repeat(63)).as_bytes()));
         assert!(AdminKey::parse("short").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn existing_catalog_key_permissions_are_hardened() {
+        use std::{fs, os::unix::fs::PermissionsExt};
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("key");
+        fs::write(&path, STANDARD.encode([7_u8; 32])).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+
+        CatalogSigner::load_or_create(&path).unwrap();
+
+        assert_eq!(
+            fs::metadata(path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 }
