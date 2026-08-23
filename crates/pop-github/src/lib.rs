@@ -19,7 +19,7 @@ const MAX_CATALOG_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CATALOG_FILE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_CATALOG_FILES: usize = 20_000;
 const MAX_CATALOG_UNCOMPRESSED_BYTES: u64 = 256 * 1024 * 1024;
-pub const OFFICIAL_RELEASE_REPOSITORIES: [&str; 6] = ["poplanguage/pop", "poplanguage/popup", "jaci-lang/jaci", "jaci-lang/jaciup", "jaci-lang/klur", "jaci-lang/luau"];
+pub const OFFICIAL_RELEASE_REPOSITORIES: [&str; 5] = ["poplanguage/pop", "poplanguage/popup", "jaci-lang/jaci", "jaci-lang/jaciup", "jaci-lang/klur"];
 
 #[derive(Clone)]
 pub struct ForgeClient {

@@ -274,9 +274,15 @@ pub struct Page<T> {
 
 pub fn canonical_version(input: &str) -> Result<String> {
     let value = input.strip_prefix('v').unwrap_or(input);
-    semver::Version::parse(value)
-        .map(|version| version.to_string())
-        .map_err(|error| PopError::Invalid(format!("invalid semantic version `{input}`: {error}")))
+    let parsed = match semver::Version::parse(value) {
+        Ok(v) => Ok(v),
+        Err(e) if value.chars().filter(|&c| c == '.').count() == 1 => {
+            semver::Version::parse(&format!("{value}.0"))
+                .map_err(|_| PopError::Invalid(format!("invalid semantic version `{input}`: {e}")))
+        }
+        Err(e) => Err(PopError::Invalid(format!("invalid semantic version `{input}`: {e}"))),
+    }?;
+    Ok(parsed.to_string())
 }
 
 #[cfg(test)]

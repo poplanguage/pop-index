@@ -834,7 +834,7 @@ fn distribution_artifact(
         Some("windows")
     } else if name.contains("darwin") || name.contains("macos") || name.contains("apple") {
         Some("macos")
-    } else if name.contains("linux") {
+    } else if name.contains("linux") || name.contains("ubuntu") {
         Some("linux")
     } else if name.contains("freebsd") {
         Some("freebsd")
@@ -849,6 +849,8 @@ fn distribution_artifact(
         Some("armv7")
     } else if name.contains("i686") || name.contains("x86") {
         Some("x86")
+    } else if name.starts_with("luau-") && os.is_some() {
+        Some("x86_64")
     } else {
         None
     };

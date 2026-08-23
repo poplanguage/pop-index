@@ -491,7 +491,6 @@ impl Storage {
             "jaci-lang/jaci" => "?product=jaci",
             "jaci-lang/jaciup" => "?product=jaciup",
             "jaci-lang/klur" => "?product=klur",
-            "jaci-lang/luau" => "?product=luau",
             _ => "",
         };
         let assets = asset_rows
